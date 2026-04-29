@@ -1,0 +1,23 @@
+from google.cloud import storage
+
+
+
+def download_public_file():
+    """Downloads a public blob from the bucket."""
+    bucket_name = "quickdraw_dataset"
+    source_blob_name = "full/simplified/airplane.ndjson"
+    destination_file_name = "/Users/sharodiyadutta/Desktop/synthetic-relic/googledownloads/airplane.ndjson"
+
+    storage_client = storage.Client.create_anonymous_client()
+
+    bucket = storage_client.bucket(bucket_name)
+    blob = bucket.blob(source_blob_name)
+    blob.download_to_filename(destination_file_name)
+
+    print(
+        "Downloaded public blob {} from bucket {} to {}.".format(
+            source_blob_name, bucket.name, destination_file_name
+        )
+    )
+
+download_public_file()
