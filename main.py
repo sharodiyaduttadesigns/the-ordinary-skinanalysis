@@ -13,7 +13,7 @@ import qrcode
 # ─────────────────────────────────────────────────────────
 #  RESOLUTION  — Full HD portrait
 # ─────────────────────────────────────────────────────────
-W, H              = 1080, 1920
+W, H              = 1920, 1080
 FPS               = 60
 SCAN_SECS         = 5
 NUM_READINGS      = 4
@@ -118,23 +118,24 @@ def button(screen, fnt, label, cx, cy, w, h, bg=BTN_BG, fg=BTN_TXT, radius=4):
     return r
 
 def top_bar(screen, subtitle=""):
-    """The Ordinary brand bar — exactly like the website header."""
-    fill_rect(screen, pygame.Rect(0, 0, W, 100), BLACK)
-    rule(screen, 100, x1=0, x2=W, color=(30, 30, 30))
-    ctxt(screen, F["logo"], "THE ORDINARY", 30, color=WHITE)
+    fill_rect(screen, pygame.Rect(0, 0, W, 72), BLACK)
+    rule(screen, 72, x1=0, x2=W, color=(30,30,30))
     if subtitle:
-        ctxt(screen, F["xs"], subtitle, 70, color=LGREY)
+        # Logo left, subtitle right
+        s = F["logo"].render("THE ORDINARY", True, WHITE)
+        screen.blit(s, (60, 20))
+        ss = F["xs"].render(subtitle, True, LGREY)
+        screen.blit(ss, (W - ss.get_width() - 60, 26))
+    else:
+        ctxt(screen, F["logo"], "THE ORDINARY", 20, color=WHITE)
 
 def progress_dots(screen, current, total, y):
-    """Dot indicators for multi-step flows."""
-    dot_r = 8
-    gap   = 28
-    total_w = total * dot_r * 2 + (total - 1) * gap
-    sx = W // 2 - total_w // 2
+    dot_r = 8; gap = 28
+    total_w = total*dot_r*2 + (total-1)*gap
+    sx = W//2 - total_w//2
     for i in range(total):
-        cx = sx + i * (dot_r * 2 + gap) + dot_r
-        color = BLACK if i == current else Xlgrey
-        pygame.draw.circle(screen, color, (cx, y), dot_r)
+        cx = sx + i*(dot_r*2+gap) + dot_r
+        pygame.draw.circle(screen, BLACK if i==current else Xlgrey, (cx, y), dot_r)
 
 # ─────────────────────────────────────────────────────────
 #  IMAGE + QR CACHE
@@ -534,42 +535,41 @@ def idle_screen(screen, clock):
         screen.fill(BG)
         top_bar(screen)
 
-        # Large brand statement
-        ctxt(screen, F["xxl"], "Guess", 260)
-        ctxt(screen, F["xxl"], "my Skin", 380)
-        ctxt(screen, F["xxl"], "Type", 500)
+        # Left column — headline
+        lx = 160
+        txt(screen, F["xxl"], "Guess my", lx, 200)
+        txt(screen, F["xxl"], "Skin Type", lx, 316)
+        pygame.draw.line(screen, BLACK, (lx, 460), (lx+200, 460), 2)
+        txt(screen, F["md"],  "A personalised skin analysis", lx, 490, color=GREY)
+        txt(screen, F["md"],  "experience powered by AI",     lx, 544, color=GREY)
 
-        rule(screen, 640, x1=W//2-120, x2=W//2+120, color=BLACK, t=2)
-
-        ctxt(screen, F["md"], "A personalised skin analysis", 670, color=GREY)
-        ctxt(screen, F["md"], "powered by AI", 724, color=GREY)
-
-        # CTA button
+        # Right column — CTA
         t = (time.time()-start) % 3
-        a = int(180 + 75*math.sin(t/3*math.tau))
-        btn = button(screen, F["btn"], "BEGIN ANALYSIS",
-                     W//2, 1650, 560, 100, radius=2)
+        button(screen, F["btn"], "BEGIN ANALYSIS", W*3//4, H//2, 500, 90, radius=2)
+        txt(screen, F["xs"], "Touch anywhere to begin", W*3//4 - 160, H//2 + 70, color=LGREY)
 
-        ctxt(screen, F["xs"], "theordinary.com", H-60, color=LGREY)
+        # Bottom
+        rule(screen, H-50, color=RULE)
+        ctxt(screen, F["xs"], "theordinary.com", H-36, color=LGREY)
 
         pygame.display.flip(); clock.tick(FPS)
 
 
 def question_screen(screen, clock, idx, q_data, total):
-    opt_h   = 120
-    opt_gap = 20
-    opt_x   = 60
-    opt_w   = W - 120
-    opt_y0  = 560
+    # Left: question text. Right: 4 option buttons
+    opt_h   = 110
+    opt_gap = 18
+    opt_x   = W//2 + 40
+    opt_w   = W//2 - 100
+    opt_y0  = 200
 
     opts = [(pygame.Rect(opt_x, opt_y0 + i*(opt_h+opt_gap), opt_w, opt_h), l, k)
             for i,(l,k) in enumerate(q_data["options"])]
-    sel  = [None]
+    sel = [None]
 
     while sel[0] is None:
         mx,my = pygame.mouse.get_pos()
         hover = next((i for i,(r,l,k) in enumerate(opts) if r.collidepoint(mx,my)), None)
-
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT: return "quit",None,None
             if ev.type == pygame.MOUSEBUTTONDOWN:
@@ -579,38 +579,43 @@ def question_screen(screen, clock, idx, q_data, total):
         screen.fill(BG)
         top_bar(screen)
 
-        # Progress
-        progress_dots(screen, idx, total, 160)
-        ctxt(screen, F["sm"], f"Question {idx+1} of {total}", 188, color=LGREY)
+        # Left — step + question
+        progress_dots(screen, idx, total, 130)
+        txt(screen, F["sm"], f"Step {idx+1} of {total}", 60, 155, color=LGREY)
+        # Progress bar
+        pygame.draw.rect(screen, Xlgrey,  (60, 180, W//2-80, 4), border_radius=2)
+        pygame.draw.rect(screen, BLACK,   (60, 180, int((W//2-80)*(idx/total)), 4), border_radius=2)
 
-        # Question
+        # Question — left column, wrapped
+        lx = 60; max_w = W//2 - 120
         words=q_data["q"].split(); lines=[]; cur=""
         for w in words:
-            if F["lg"].size((cur+" "+w).strip())[0] > W-120: lines.append(cur); cur=w
+            if F["xl"].size((cur+" "+w).strip())[0] > max_w: lines.append(cur); cur=w
             else: cur=(cur+" "+w).strip()
         if cur: lines.append(cur)
+        qy = 240
         for i,ln in enumerate(lines):
-            ctxt(screen, F["lg"], ln, 280+i*70)
+            txt(screen, F["xl"], ln, lx, qy+i*86)
 
-        rule(screen, 280+len(lines)*70+30)
+        # Vertical divider
+        pygame.draw.line(screen, RULE, (W//2, 90), (W//2, H-40), 1)
 
-        # Options
+        # Right — options
         for i,(r,lbl,key) in enumerate(opts):
             ih = hover==i
             fill_rect(screen, r, BLACK if ih else BG, radius=3)
             stroke_rect(screen, r, BLACK, t=1, radius=3)
-            lf = F["md"]
-            s  = lf.render(lbl, True, WHITE if ih else BLACK)
+            s = F["md"].render(lbl, True, WHITE if ih else BLACK)
             screen.blit(s, (r.x+r.w//2-s.get_width()//2,
                             r.y+r.h//2-s.get_height()//2))
 
+        rule(screen, H-40, color=RULE)
         pygame.display.flip(); clock.tick(FPS)
 
     l,k = sel[0]; return "ok", l, k
 
 
 def scan_screen(screen, clock):
-    # Instruction
     start=time.time(); waiting=True
     while waiting:
         for ev in pygame.event.get():
@@ -619,24 +624,27 @@ def scan_screen(screen, clock):
                 waiting=False; break
         if waiting:
             screen.fill(BG); top_bar(screen)
-            t=(time.time()-start)%4; a=int(160+80*math.sin(t/4*math.tau))
-            ctxt(screen, F["xl"], "Now let's", 280)
-            ctxt(screen, F["xl"], "capture", 380)
-            ctxt(screen, F["xl"], "your look", 480)
-            rule(screen, 590)
-            ctxt(screen, F["md"], "We'll take a quick snapshot", 640, color=GREY)
-            ctxt(screen, F["md"], "to personalise your experience", 694, color=GREY)
-            ctxt(screen, F["base"], "Make sure you're in good lighting", 760, color=LGREY)
-            button(screen, F["btn"], "START SCAN", W//2, 1650, 500, 100, radius=2)
+            t=(time.time()-start)%4
+            txt(screen, F["xl"],   "Now let's",         160, 180)
+            txt(screen, F["xl"],   "capture your look", 160, 280)
+            pygame.draw.line(screen, BLACK, (160, 390), (420, 390), 2)
+            txt(screen, F["md"],   "We'll take a quick snapshot",      160, 420, color=GREY)
+            txt(screen, F["md"],   "to personalise your experience",   160, 474, color=GREY)
+            txt(screen, F["base"], "Good lighting gives best results", 160, 540, color=LGREY)
+            button(screen, F["btn"], "START SCAN", 340, 680, 360, 80, radius=2)
+            pygame.draw.line(screen, RULE, (W//2, 90), (W//2, H-40), 1)
+            # Placeholder camera box right side
+            px=W//2+160; py=130; psz=580
+            fill_rect(screen, pygame.Rect(px,py,psz,psz), Xlgrey, radius=4)
+            ctxt(screen, F["sm"], "camera preview", py+psz//2-18, color=LGREY)
             pygame.display.flip(); clock.tick(FPS)
 
-    # Scanning
     er=[None]; lr=[{}]; scanning=[True]
     def _s():
         e,l,_=capture(); er[0]=e; lr[0]=l or {}; scanning[0]=False
     threading.Thread(target=_s,daemon=True).start()
 
-    pcap=cv2.VideoCapture(0); t0=time.time(); psz=700
+    pcap=cv2.VideoCapture(0); t0=time.time(); psz=580
 
     while scanning[0]:
         elapsed=time.time()-t0
@@ -644,6 +652,20 @@ def scan_screen(screen, clock):
             if ev.type==pygame.QUIT: scanning[0]=False; pcap.release(); return "quit",None,{}
         screen.fill(BG); top_bar(screen)
 
+        # Left — status
+        txt(screen, F["xl"],  "Capturing",      160, 200)
+        txt(screen, F["xl"],  "your look",      160, 300)
+        pygame.draw.line(screen, RULE, (W//2, 90), (W//2, H-40), 1)
+        rn=min(int(min(elapsed/SCAN_SECS,1.0)*NUM_READINGS)+1,NUM_READINGS)
+        ds="."*(1+int(elapsed*2)%4)
+        txt(screen, F["md"], f"Reading {rn} of {NUM_READINGS}{ds}", 160, 430, color=GREY)
+
+        prog=min(elapsed/SCAN_SECS,1.0)
+        pygame.draw.rect(screen,Xlgrey,(160,520,400,6),border_radius=3)
+        pygame.draw.rect(screen,BLACK, (160,520,int(400*prog),6),border_radius=3)
+
+        # Right — camera preview
+        px=W//2+160; py=130
         if pcap.isOpened():
             ret,frame=pcap.read()
             if ret:
@@ -653,25 +675,16 @@ def scan_screen(screen, clock):
                 frame=frame[(h_-sq)//2:(h_-sq)//2+sq,(w_-sq)//2:(w_-sq)//2+sq]
                 frame=cv2.resize(frame,(psz,psz),interpolation=cv2.INTER_LANCZOS4)
                 ps=pygame.surfarray.make_surface(np.transpose(frame,(1,0,2)))
-                px=W//2-psz//2; py=160
                 fill_rect(screen,pygame.Rect(px-4,py-4,psz+8,psz+8),Xlgrey)
                 screen.blit(ps,(px,py))
-                # corner marks
-                cg=40
+                cg=30
                 for pts in [[(px-4,py-4+cg),(px-4,py-4),(px-4+cg,py-4)],
                              [(px+psz+4-cg,py-4),(px+psz+4,py-4),(px+psz+4,py-4+cg)],
                              [(px-4,py+psz+4-cg),(px-4,py+psz+4),(px-4+cg,py+psz+4)],
                              [(px+psz+4-cg,py+psz+4),(px+psz+4,py+psz+4),(px+psz+4,py+psz+4-cg)]]:
-                    pygame.draw.lines(screen,RED,False,pts,4)
+                    pygame.draw.lines(screen,RED,False,pts,3)
 
-        rn=min(int(min(elapsed/SCAN_SECS,1.0)*NUM_READINGS)+1,NUM_READINGS)
-        ds="."*(1+int(elapsed*2)%4)
-        ctxt(screen,F["lg"],f"Capturing{ds} ({rn}/{NUM_READINGS})",psz+220,color=BLACK)
-
-        prog=min(elapsed/SCAN_SECS,1.0)
-        pygame.draw.rect(screen,Xlgrey,(80,H-60,W-160,8),border_radius=4)
-        pygame.draw.rect(screen,BLACK,(80,H-60,int((W-160)*prog),8),border_radius=4)
-
+        rule(screen, H-40, color=RULE)
         pygame.display.flip(); clock.tick(FPS)
 
     pcap.release(); return "done",er[0],lr[0]
@@ -737,28 +750,20 @@ def thinking_screen(screen, clock, qa, rkeys, avg_e, avg_l):
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT: return "quit"
 
-        screen.fill(BG)
-        top_bar(screen)
+        screen.fill(BG); top_bar(screen)
         d = "." * (1 + (dots//20) % 4)
-        ctxt(screen, F["xl"], "Building",    360)
-        ctxt(screen, F["xl"], "your",        460)
-        ctxt(screen, F["xl"], f"routine{d}", 560)
-        rule(screen, 680)
-        ctxt(screen, F["md"], "Matching your skin profile to", 720, color=GREY)
-        ctxt(screen, F["md"], "The Ordinary formulations",     774, color=GREY)
-
-        # Show timeout countdown subtly
         remaining = int(TIMEOUT - elapsed)
-        ctxt(screen, F["xs"], f"({remaining}s)", 860, color=Xlgrey)
-
-        pygame.display.flip()
-        clock.tick(FPS)
+        ctxt(screen, F["xl"],  f"Building your routine{d}", H//2-60)
+        rule(screen, H//2+10, x1=W//2-200, x2=W//2+200)
+        ctxt(screen, F["md"], "Matching your profile to The Ordinary formulations",
+             H//2+30, color=GREY)
+        ctxt(screen, F["xs"], f"({remaining}s)", H//2+90, color=Xlgrey)
+        pygame.display.flip(); clock.tick(FPS)
 
     return result[0]
 
 
 def summary_screen(screen, clock, result, rkeys):
-    """Screen 1 of results — skin type + summary."""
     skin_type = result.get("skin_type","normal")
     summary   = result.get("skin_summary","Your skin has been analysed.")
 
@@ -769,58 +774,61 @@ def summary_screen(screen, clock, result, rkeys):
 
         screen.fill(BG)
         top_bar(screen, subtitle="Your Skin Analysis")
+        progress_dots(screen, 0, 3, 110)
 
-        # Big skin type label
-        ctxt(screen, F["sm"], "YOUR SKIN TYPE", 180, color=LGREY)
-        ctxt(screen, F["xxl"], skin_type.upper(), 240)
-        rule(screen, 420, x1=W//2-200, x2=W//2+200, color=BLACK, t=2)
+        # Left column — skin type
+        lx = 100
+        txt(screen, F["sm"], "YOUR SKIN TYPE", lx, 160, color=LGREY)
+        txt(screen, F["xxl"], skin_type.upper(), lx, 210)
+        pygame.draw.line(screen, BLACK, (lx, 380), (lx+180, 380), 2)
 
-        # Summary text — wrapped
-        sy = 470
+        # Summary wrapped
         words=summary.split(); lines=[]; cur=""
         for w in words:
-            test=(cur+" "+w).strip()
-            if F["md"].size(test)[0] > W-160: lines.append(cur); cur=w
-            else: cur=test
+            if F["md"].size((cur+" "+w).strip())[0] > W//2-140:
+                lines.append(cur); cur=w
+            else: cur=(cur+" "+w).strip()
         if cur: lines.append(cur)
         for i,ln in enumerate(lines):
-            ctxt(screen,F["md"],ln,sy+i*62,color=GREY)
+            txt(screen, F["md"], ln, lx, 410+i*58, color=GREY)
 
-        # What's next hint
-        rule(screen, 900)
-        ctxt(screen,F["base"],"Based on your analysis, we recommend",940,color=GREY)
-        ctxt(screen,F["base"],"3 products from The Ordinary.",1000,color=GREY)
+        # Divider
+        pygame.draw.line(screen, RULE, (W//2, 90), (W//2, H-60), 1)
 
-        # Product name previews
-        py = 1080
+        # Right column — product previews
+        rx = W//2 + 80
+        txt(screen, F["sm"], "YOUR 3 PRODUCTS", rx, 160, color=LGREY)
         for i,k in enumerate(rkeys[:3]):
             p = PRODUCTS.get(k,{})
             if p:
-                ctxt(screen,F["sm"],f"0{i+1}  {p['name']}",py+i*72,color=BLACK)
+                ry = 220 + i*220
+                # Mini image
+                img = load_img(p.get("img",""), 140, 140)
+                screen.blit(img, (rx, ry))
+                txt(screen, F["sm"],   f"0{i+1}", rx+160, ry+10, color=LGREY)
+                txt(screen, F["base"], p["name"],  rx+160, ry+44, color=BLACK,
+                    max_width=W//2-280)
+                txt(screen, F["tag"],  p["price"], rx+160, ry+100, color=GREY)
 
-        # CTA
-        button(screen,F["btn"],"VIEW MY PRODUCTS →",W//2,1750,660,110,radius=2)
+        button(screen, F["btn"], "VIEW MY PRODUCTS →", W*3//4, H-80, 500, 80, radius=2)
 
-        progress_dots(screen, 0, 3, 1880)
-
+        rule(screen, H-110, color=RULE)
         pygame.display.flip(); clock.tick(FPS)
 
 
 def products_screen(screen, clock, result, rkeys):
-    """Screen 2 — product cards, one at a time with Next."""
     prods   = result.get("products",[])
     current = [0]
 
     while True:
-        idx  = current[0]
-        rec  = prods[idx] if idx < len(prods) else {}
-        key  = rec.get("key", rkeys[idx] if idx<len(rkeys) else "")
-        prod = PRODUCTS.get(key, {})
+        idx    = current[0]
+        rec    = prods[idx] if idx < len(prods) else {}
+        key    = rec.get("key", rkeys[idx] if idx<len(rkeys) else "")
+        prod   = PRODUCTS.get(key, {})
         reason = rec.get("reason","")
 
-        # Buttons
-        next_r = pygame.Rect(W//2-260, H-180, 520, 100)
-        back_r = pygame.Rect(W//2-260, H-300, 520, 80) if idx > 0 else None
+        next_r = pygame.Rect(W-540, H-120, 480, 80)
+        back_r = pygame.Rect(60,    H-120, 200, 80) if idx > 0 else None
 
         for ev in pygame.event.get():
             if ev.type==pygame.QUIT: return "quit"
@@ -833,70 +841,79 @@ def products_screen(screen, clock, result, rkeys):
 
         screen.fill(BG)
         top_bar(screen, subtitle="Your Recommendations")
-
-        # Step indicator
-        progress_dots(screen, 1, 3, 145)
-        ctxt(screen,F["sm"],f"Product {idx+1} of 3",172,color=LGREY)
+        progress_dots(screen, 1, 3, 110)
 
         if prod:
-            # Large product image
-            img = load_img(prod.get("img",""), 640, 640)
-            screen.blit(img, (W//2-320, 210))
+            # Left — large product image
+            img = load_img(prod.get("img",""), 520, 520)
+            screen.blit(img, (80, 140))
 
-            # Product number
-            txt(screen, F["tag"], f"0{idx+1}", 60, 222, color=LGREY)
+            # Vertical divider
+            pygame.draw.line(screen, RULE, (660, 90), (660, H-60), 1)
+
+            # Right — product details
+            rx = 720
+            txt(screen, F["tag"],  f"0{idx+1} of 3",  rx, 140, color=LGREY)
 
             # Name
-            py = 880
             words=prod["name"].split(); lines=[]; cur=""
             for w in words:
-                if F["lg"].size((cur+" "+w).strip())[0]>W-120: lines.append(cur); cur=w
+                if F["lg"].size((cur+" "+w).strip())[0]>W-rx-60: lines.append(cur); cur=w
                 else: cur=(cur+" "+w).strip()
             if cur: lines.append(cur)
+            ny=180
             for i,ln in enumerate(lines):
-                ctxt(screen,F["lg"],ln,py+i*66)
-            py += len(lines)*66 + 10
+                txt(screen, F["lg"], ln, rx, ny+i*66)
+            ny += len(lines)*66+10
 
-            # Price + size
-            txt(screen,F["price"],prod["price"],60,py,color=BLACK)
-            txt(screen,F["base"],prod["size"],60+F["price"].size(prod["price"])[0]+20,
-                py+6,color=LGREY)
-            py += 58
+            # Price
+            txt(screen, F["price"], prod["price"], rx, ny, color=BLACK)
+            txt(screen, F["base"],  prod["size"],  rx+F["price"].size(prod["price"])[0]+20,
+                ny+6, color=LGREY)
+            ny += 60
 
-            rule(screen,py)
-            py += 24
+            rule(screen, ny, x1=rx, x2=W-60)
+            ny += 20
 
             # Tagline
-            ctxt(screen,F["base"],prod["tagline"],py,color=GREY)
-            py += 52
+            txt(screen, F["base"], prod["tagline"], rx, ny, color=GREY)
+            ny += 50
 
-            rule(screen,py)
-            py += 24
+            rule(screen, ny, x1=rx, x2=W-60)
+            ny += 20
 
             # Why for you
-            ctxt(screen,F["sm"],"WHY THIS FOR YOU",py,color=LGREY)
-            py += 48
-            txt(screen,F["base"],reason,60,py,color=BLACK,max_width=W-120)
-            py += 120
+            txt(screen, F["sm"], "WHY THIS FOR YOU", rx, ny, color=LGREY)
+            ny += 44
+            txt(screen, F["base"], reason, rx, ny, color=BLACK, max_width=W-rx-60)
+            ny += 110
 
-            # Key ingredient pill
+            # How to use
+            rule(screen, ny, x1=rx, x2=W-60)
+            ny += 16
+            txt(screen, F["tag"], "HOW TO USE", rx, ny, color=LGREY)
+            ny += 30
+            txt(screen, F["base"], prod["how"], rx, ny, color=BLACK)
+            ny += 50
+
+            # Ingredient pill
             pill_txt = f"  {prod['key_ing']}  "
-            ps = F["tag"].render(pill_txt,True,GREY)
-            pr = pygame.Rect(60, py, ps.get_width()+20, 48)
-            fill_rect(screen,pr,PILL_BG,radius=24)
-            screen.blit(ps,(pr.x+10,pr.y+8))
+            ps2 = F["tag"].render(pill_txt, True, GREY)
+            pr  = pygame.Rect(rx, ny, ps2.get_width()+20, 44)
+            fill_rect(screen, pr, PILL_BG, radius=22)
+            screen.blit(ps2, (pr.x+10, pr.y+7))
 
-        # Nav buttons
-        next_label = "SHOP THESE PRODUCTS →" if idx==2 else f"NEXT PRODUCT →"
-        fill_rect(screen,next_r,BLACK,radius=3)
-        ns=F["btn"].render(next_label,True,WHITE)
+        # Nav
+        rule(screen, H-130, color=RULE)
+        next_label = "SHOP THESE PRODUCTS →" if idx==2 else "NEXT PRODUCT →"
+        fill_rect(screen, next_r, BLACK, radius=3)
+        ns=F["btn"].render(next_label, True, WHITE)
         screen.blit(ns,(next_r.x+next_r.w//2-ns.get_width()//2,
                         next_r.y+next_r.h//2-ns.get_height()//2))
-
         if back_r:
-            fill_rect(screen,back_r,BG,radius=3)
-            stroke_rect(screen,back_r,BLACK,t=1,radius=3)
-            bs=F["btn"].render("← BACK",True,BLACK)
+            fill_rect(screen, back_r, BG, radius=3)
+            stroke_rect(screen, back_r, BLACK, t=1, radius=3)
+            bs=F["btn"].render("← BACK", True, BLACK)
             screen.blit(bs,(back_r.x+back_r.w//2-bs.get_width()//2,
                             back_r.y+back_r.h//2-bs.get_height()//2))
 
@@ -904,9 +921,8 @@ def products_screen(screen, clock, result, rkeys):
 
 
 def shop_screen(screen, clock, rkeys):
-    """Screen 3 — single QR code linking to The Ordinary best sellers."""
     shop_url = "https://theordinary.com/en-us/category/best-sellers"
-    qr_surf  = make_qr(shop_url, size=500)
+    qr_surf  = make_qr(shop_url, size=420)
     start    = time.time()
 
     while True:
@@ -918,37 +934,40 @@ def shop_screen(screen, clock, rkeys):
 
         screen.fill(BG)
         top_bar(screen, subtitle="Shop Your Routine")
-        progress_dots(screen, 2, 3, 145)
+        progress_dots(screen, 2, 3, 110)
 
-        ctxt(screen,F["xl"],"Shop these",300)
-        ctxt(screen,F["xl"],"products",400)
-        rule(screen, 530, x1=W//2-160, x2=W//2+160, color=BLACK, t=2)
-        ctxt(screen,F["md"],"Scan with your phone to",580,color=GREY)
-        ctxt(screen,F["md"],"shop at The Ordinary",634,color=GREY)
+        # Left — headline + product list
+        lx = 100
+        txt(screen, F["xl"],  "Shop your",    lx, 160)
+        txt(screen, F["xl"],  "routine",      lx, 256)
+        pygame.draw.line(screen, BLACK, (lx, 370), (lx+160, 370), 2)
 
-        # QR code — centred
-        qx = W//2-250; qy = 720
-        fill_rect(screen,pygame.Rect(qx-20,qy-20,540,540),Xlgrey,radius=4)
-        screen.blit(qr_surf,(qx,qy))
-
-        # URL label
-        ctxt(screen,F["sm"],"theordinary.com",qy+540+40,color=LGREY)
+        txt(screen, F["md"], "Scan to shop at The Ordinary", lx, 400, color=GREY)
 
         # Product list
-        rule(screen,1360)
-        ctxt(screen,F["sm"],"YOUR 3 PRODUCTS",1390,color=LGREY)
+        txt(screen, F["sm"], "YOUR 3 PRODUCTS", lx, 510, color=LGREY)
         for i,k in enumerate(rkeys[:3]):
             p=PRODUCTS.get(k,{})
             if p:
-                ctxt(screen,F["base"],f"0{i+1}  {p['name']}  {p['price']}",
-                     1440+i*68,color=BLACK)
+                txt(screen, F["base"], f"0{i+1}  {p['name']}", lx, 564+i*60, color=BLACK)
+                txt(screen, F["tag"],  p["price"],
+                    lx+F["base"].size(f"0{i+1}  {p['name']}")[0]+16,
+                    570+i*60, color=GREY)
+
+        # Divider
+        pygame.draw.line(screen, RULE, (W//2, 90), (W//2, H-60), 1)
+
+        # Right — QR code centred
+        qx = W*3//4 - 210; qy = H//2 - 240
+        fill_rect(screen, pygame.Rect(qx-20, qy-20, 460, 460), Xlgrey, radius=6)
+        screen.blit(qr_surf, (qx, qy))
+        ctxt(screen, F["sm"], "theordinary.com", qy+440+20, color=LGREY)
 
         # Progress bar
         prog = 1-min(elapsed/RESULT_SECS,1.0)
-        pygame.draw.rect(screen,Xlgrey,(60,H-30,W-120,8),border_radius=4)
-        pygame.draw.rect(screen,BLACK,(60,H-30,int((W-120)*prog),8),border_radius=4)
-
-        ctxt(screen,F["xs"],"Touch to start over",H-64,color=LGREY)
+        pygame.draw.rect(screen, Xlgrey, (60, H-30, W-120, 6), border_radius=3)
+        pygame.draw.rect(screen, BLACK,  (60, H-30, int((W-120)*prog), 6), border_radius=3)
+        ctxt(screen, F["xs"], "Touch to start over", H-52, color=LGREY)
 
         pygame.display.flip(); clock.tick(FPS)
 
@@ -964,10 +983,9 @@ def thankyou_screen(screen, clock):
         a=int((p/0.3*255) if p<0.3 else (255 if p<0.7 else (1-(p-0.7)/0.3)*255))
         screen.fill(BG)
         top_bar(screen)
-        ctxt(screen,F["xxl"],"Thank",460,color=BLACK,alpha=a)
-        ctxt(screen,F["xxl"],"you.",580,color=BLACK,alpha=a)
-        rule(screen,720,x1=W//2-100,x2=W//2+100,color=BLACK)
-        ctxt(screen,F["lg"],"Your routine is ready.",780,color=GREY,alpha=a)
+        ctxt(screen, F["xxl"], "Thank you.", H//2-60, color=BLACK, alpha=a)
+        rule(screen, H//2+20, x1=W//2-100, x2=W//2+100, color=BLACK)
+        ctxt(screen, F["lg"],  "Your routine is ready.", H//2+40, color=GREY, alpha=a)
         pygame.display.flip(); clock.tick(FPS)
 
 # ─────────────────────────────────────────────────────────
@@ -984,7 +1002,7 @@ def main():
     # Change TEST_MODE to False when running on the actual kiosk
     TEST_MODE = True
     if TEST_MODE:
-        screen = pygame.display.set_mode((540, 960), pygame.SCALED | pygame.RESIZABLE)
+        screen = pygame.display.set_mode((W, H), pygame.SCALED | pygame.RESIZABLE)
     else:
         screen = pygame.display.set_mode((W, H), pygame.SCALED | pygame.FULLSCREEN)
     # ────────────────────────────────────────────────────────
@@ -1034,4 +1052,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
